@@ -46,6 +46,7 @@ done
 
 # Files that were not in the baseline
 for new in "$now"/*.txt; do
+  [[ -e "$new" ]] || continue
   name=$(basename "$new")
   if [[ ! -f "$base/$name" ]]; then
     add_finding NEW "$name"

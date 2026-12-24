@@ -22,7 +22,7 @@ trap 'rm -rf "$tmp"' EXIT
 
 bash collect.sh
 cp output/*.txt "$tmp"/
-(cd "$tmp" && sha256sum *.txt > SHA256SUMS)
+(cd "$tmp" && sha256sum -- *.txt > SHA256SUMS)
 
 mv "$tmp" baselines/current
 echo "Baseline saved in baselines/current"
