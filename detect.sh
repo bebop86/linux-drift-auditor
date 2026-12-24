@@ -1,18 +1,19 @@
 #!/usr/bin/env bash
 # Compare the latest collected facts with the saved baseline
+# Exit codes: 0 = no drift, 1 = drift found, 2 = check could not run
 set -u
-cd "$(dirname "$0")" || exit 1
+cd "$(dirname "$0")" || exit 2
 
 base="baselines/current"
 now="output"
 
 if [[ $EUID -ne 0 ]]; then
   echo "Run with: sudo ./detect.sh"
-  exit 1
+  exit 2
 fi
 
 # Stop if the baseline fails its checksum test
-( cd "$base" && sha256sum -c --quiet SHA256SUMS ) || { echo "Baseline check failed"; exit 1; }
+( cd "$base" && sha256sum -c --quiet SHA256SUMS ) || { echo "Baseline check failed"; exit 2; }
 
 drift=0
 
@@ -41,3 +42,5 @@ done
 if [[ $drift -eq 0 ]]; then
   echo "No drift found"
 fi
+
+exit "$drift"
