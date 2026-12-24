@@ -1,0 +1,10 @@
+[Unit]
+Description=Linux drift audit
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/linux-drift-auditor
+Environment=LC_ALL=C
+UMask=0077
+ExecStart=/usr/bin/bash collect.sh
+ExecStart=/usr/bin/bash detect.sh
