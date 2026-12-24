@@ -7,6 +7,15 @@ cd "$(dirname "$0")" || exit 2
 base="baselines/current"
 now="output"
 
+# How urgently a drifted file needs a look
+severity() {
+  case "$1" in
+    cron.txt|ssh.txt|sudoers.txt|suid.txt|sgid.txt|uid0.txt|ports.txt) echo "HIGH" ;;
+    packages.txt) echo "LOW" ;;
+    *) echo "MEDIUM" ;;
+  esac
+}
+
 if [[ $EUID -ne 0 ]]; then
   echo "Run with: sudo ./detect.sh"
   exit 2
@@ -21,10 +30,10 @@ drift=0
 for old in "$base"/*.txt; do
   name=$(basename "$old")
   if [[ ! -f "$now/$name" ]]; then
-    echo "MISSING: $name"
+    echo "[$(severity "$name")] MISSING: $name"
     drift=1
   elif ! diff "$old" "$now/$name" > /dev/null; then
-    echo "CHANGED: $name"
+    echo "[$(severity "$name")] CHANGED: $name"
     diff "$old" "$now/$name"
     drift=1
   fi
@@ -34,7 +43,7 @@ done
 for new in "$now"/*.txt; do
   name=$(basename "$new")
   if [[ ! -f "$base/$name" ]]; then
-    echo "NEW: $name"
+    echo "[$(severity "$name")] NEW: $name"
     drift=1
   fi
 done
