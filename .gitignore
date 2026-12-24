@@ -1,0 +1,4 @@
+#Real audit data can expose details about your machine
+output/
+reports/
+baselines/
