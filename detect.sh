@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Compare the latest collected facts with the saved baseline
+set -u
+cd "$(dirname "$0")" || exit 1
+
+base="baselines/current"
+now="output"
+
+if [[ $EUID -ne 0 ]]; then
+  echo "Run with: sudo ./detect.sh"
+  exit 1
+fi
+
+# Stop if the baseline fails its checksum test
+( cd "$base" && sha256sum -c --quiet SHA256SUMS ) || { echo "Baseline check failed"; exit 1; }
+
+drift=0
+
+# Files that changed or disappeared
+for old in "$base"/*.txt; do
+  name=$(basename "$old")
+  if [[ ! -f "$now/$name" ]]; then
+    echo "MISSING: $name"
+    drift=1
+  elif ! diff "$old" "$now/$name" > /dev/null; then
+    echo "CHANGED: $name"
+    diff "$old" "$now/$name"
+    drift=1
+  fi
+done
+
+# Files that were not in the baseline
+for new in "$now"/*.txt; do
+  name=$(basename "$new")
+  if [[ ! -f "$base/$name" ]]; then
+    echo "NEW: $name"
+    drift=1
+  fi
+done
+
+if [[ $drift -eq 0 ]]; then
+  echo "No drift found"
+fi
