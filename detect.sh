@@ -6,6 +6,7 @@ cd "$(dirname "$0")" || exit 2
 
 base="baselines/current"
 now="output"
+findings=()
 
 # How urgently a drifted file needs a look
 severity() {
@@ -16,6 +17,14 @@ severity() {
   esac
 }
 
+# Print a finding and remember it for the reports
+add_finding() {
+  local level
+  level=$(severity "$2")
+  findings+=("$level $1 $2")
+  echo "[$level] $1: $2"
+}
+
 if [[ $EUID -ne 0 ]]; then
   echo "Run with: sudo ./detect.sh"
   exit 2
@@ -24,18 +33,14 @@ fi
 # Stop if the baseline fails its checksum test
 ( cd "$base" && sha256sum -c --quiet SHA256SUMS ) || { echo "Baseline check failed"; exit 2; }
 
-drift=0
-
 # Files that changed or disappeared
 for old in "$base"/*.txt; do
   name=$(basename "$old")
   if [[ ! -f "$now/$name" ]]; then
-    echo "[$(severity "$name")] MISSING: $name"
-    drift=1
+    add_finding MISSING "$name"
   elif ! diff "$old" "$now/$name" > /dev/null; then
-    echo "[$(severity "$name")] CHANGED: $name"
+    add_finding CHANGED "$name"
     diff "$old" "$now/$name"
-    drift=1
   fi
 done
 
@@ -43,13 +48,48 @@ done
 for new in "$now"/*.txt; do
   name=$(basename "$new")
   if [[ ! -f "$base/$name" ]]; then
-    echo "[$(severity "$name")] NEW: $name"
-    drift=1
+    add_finding NEW "$name"
   fi
 done
 
-if [[ $drift -eq 0 ]]; then
+code=0
+if [[ ${#findings[@]} -eq 0 ]]; then
   echo "No drift found"
+else
+  code=1
 fi
 
-exit "$drift"
+mkdir -p reports || exit 2
+
+# Text report
+{
+  echo "Drift report: $(date '+%F %T')"
+  echo "Findings: ${#findings[@]}"
+  for f in "${findings[@]}"; do echo "$f"; done
+} > reports/report.txt || exit 2
+
+# JSON report
+{
+  printf '{"date":"%s","findings":[' "$(date -Iseconds)"
+  sep=""
+  for f in "${findings[@]}"; do
+    read -r level state name <<< "$f"
+    printf '%s{"severity":"%s","status":"%s","file":"%s"}' "$sep" "$level" "$state" "$name"
+    sep=","
+  done
+  echo ']}'
+} > reports/report.json || exit 2
+
+# HTML report
+{
+  echo '<!DOCTYPE html><meta charset="utf-8"><title>Drift report</title>'
+  echo "<h1>Drift report</h1><p>$(date '+%F %T')</p>"
+  echo '<table border="1"><tr><th>Severity</th><th>Status</th><th>File</th></tr>'
+  for f in "${findings[@]}"; do
+    read -r level state name <<< "$f"
+    echo "<tr><td>$level</td><td>$state</td><td>$name</td></tr>"
+  done
+  echo '</table>'
+} > reports/report.html || exit 2
+
+exit "$code"
